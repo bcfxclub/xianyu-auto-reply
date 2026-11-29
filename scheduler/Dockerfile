@@ -22,7 +22,7 @@ RUN pip config set global.index-url https://pypi.tuna.tsinghua.edu.cn/simple
 WORKDIR /app
 
 # 系统基础包：三个后端镜像共用该构建层
-RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates \
+RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates libatomic1 \
     && update-ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
