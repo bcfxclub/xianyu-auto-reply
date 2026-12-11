@@ -28,12 +28,16 @@ from common.db.default_publish_addresses import (
 )
 from common.db.auto_relist_schema import ensure_auto_relist_schema
 from common.db.advertisement_schema import ensure_advertisement_schema
+from common.db.site_message_template_schema import ensure_site_message_template_schema
 from common.db.delivery_timeout_schema import ensure_delivery_timeout_index
 from common.db.scheduled_publish_rule_schema import ensure_scheduled_publish_rule_schema
 from common.db.payment_schema import ensure_payment_schema
+from common.db.fund_flow_schema import ensure_fund_flow_schema
 from common.db.item_query_indexes import ensure_item_query_indexes
 from common.db.api_keyword_schema import ensure_api_keyword_schema
 from common.db.user_role_dictionary import ensure_user_role_dictionary
+from common.db.user_login_log_dictionary import ensure_user_login_result_dictionary
+from common.db.user_anomaly_dictionary import ensure_user_anomaly_dictionary
 from common.db.notification_schema import ensure_notification_schema
 from common.db.card_schema import ensure_card_schema
 from common.db.auth_security_schema import ensure_auth_security_schema
@@ -1358,7 +1362,8 @@ class DatabaseInitializer:
             CREATE TABLE IF NOT EXISTS xy_fund_flows (
                 id BIGINT PRIMARY KEY AUTO_INCREMENT COMMENT '主键ID',
                 user_id BIGINT NOT NULL COMMENT '用户ID',
-                type VARCHAR(32) NOT NULL COMMENT '流水类型：income-收入，expense-支出',
+                scene VARCHAR(64) DEFAULT NULL COMMENT '流水类型：资金变动触发场景字典值，历史未记录为空',
+                type VARCHAR(32) NOT NULL COMMENT '收支类型：income-收入，expense-支出，fee-手续费',
                 amount VARCHAR(32) NOT NULL COMMENT '发生额',
                 balance_before VARCHAR(32) NOT NULL COMMENT '发生前余额',
                 balance_after VARCHAR(32) NOT NULL COMMENT '发生后余额',
@@ -2344,6 +2349,10 @@ class DatabaseInitializer:
                     # 1. 创建所有表
                     await self.create_all_tables()
 
+                    # 所有写流水服务依赖场景字段，只由 Backend-Web 补齐，保留历史记录。
+                    async with ddl_connection() as conn:
+                        await ensure_fund_flow_schema(conn)
+
                     # 安全配置按分组管理；只补字段、缺失配置和迁移分组，保留已有键值。
                     async with ddl_connection() as conn:
                         await ensure_auth_security_schema(conn)
@@ -2366,6 +2375,10 @@ class DatabaseInitializer:
                     # 首页广告类型与支付关联独立迁移，只追加字段及初始化项。
                     async with ddl_connection() as conn:
                         await ensure_advertisement_schema(conn)
+
+                    # 站内信模板及通知结构只由 Backend-Web 启动入口补齐，保留历史记录。
+                    async with ddl_connection() as conn:
+                        await ensure_site_message_template_schema(conn)
 
                     # 支付表结构是回调入账和幂等处理的前置条件，缺失时禁止带病启动。
                     async with ddl_connection() as conn:
@@ -2501,6 +2514,8 @@ class DatabaseInitializer:
         )
         async with ddl_connection() as conn:
             await ensure_user_role_dictionary(conn)
+            await ensure_user_login_result_dictionary(conn)
+            await ensure_user_anomaly_dictionary(conn)
             for dict_type, dict_value, dict_label, sort_order in items:
                 await conn.execute(
                     text(
