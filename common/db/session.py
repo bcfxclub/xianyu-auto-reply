@@ -181,7 +181,7 @@ async_engine = create_async_engine(
     pool_timeout=settings.db_pool_timeout,
     pool_recycle=settings.db_pool_recycle,
     pool_use_lifo=settings.db_pool_use_lifo,
-    connect_args={"connect_timeout": settings.db_connect_timeout},
+    connect_args={"connect_timeout": settings.db_connect_timeout, "allow_public_key_retrieval": True},
 )
 
 
